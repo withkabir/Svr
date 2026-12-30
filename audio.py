@@ -51,19 +51,8 @@ def process_audio(raw_frames):
             prev_out = hp_filtered[i]
         mixed = mixed + treble_blend * hp_filtered
 
-    # Voice loudness: controlled gain + per-frame leveling + soft limiter.
-    # The previous volume multipliers (30x, 300x, 1500x...) drove tanh
-    # straight into saturation, which made the voice harsh rather than clearer.
-    rms = float(np.sqrt(np.mean(mixed * mixed))) if mixed.size else 0.0
-    agc_gain = min(3.0, 8000.0 / max(rms, 2000.0))
-
-    # Keep the existing volume-level control, but make its scale practical.
-    level_gain = float(np.sqrt(max(volume_mult, 1.0) / 30.0))
-    level_gain = min(3.0, max(0.75, level_gain))
-
-    voice_gain = 2.0 * agc_gain * level_gain
-    boosted = (mixed / 32768.0) * voice_gain
-    mixed = np.tanh(boosted) * 32767.0
+    # Volume scaling and saturation
+    mixed = np.tanh(mixed / 32768.0 * volume_mult) * 32767.0
 
     mixed = np.clip(mixed, -32767, 32767)
     return mixed.astype(np.int16).tobytes()
